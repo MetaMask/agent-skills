@@ -35,4 +35,5 @@ mm decode --payload 0x095ea7b3000000000000000000000000... --toon
 ## Notes
 
 - Use this before `mm wallet send-transaction` whenever the calldata is unfamiliar or was not constructed by you, to confirm what the transaction actually does.
+- Malformed or undecodable calldata returns `DECODE_FAILED` with the underlying message. Check that `--payload` is `0x`-prefixed hex with at least 4 bytes.
 - If the selector is not recognized, `intent` falls back to `Call unknown function`. Treat unrecognized calldata as higher risk and warn the user before proceeding.

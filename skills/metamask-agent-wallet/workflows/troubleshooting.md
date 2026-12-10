@@ -59,9 +59,16 @@ If `auth status` reports anything other than authenticated, fix authentication b
 | `TX_DENIED` | Transaction was denied via MFA | Retry the command and approve when prompted |
 | `TX_EXPIRED` | Transaction MFA approval expired | Retry the command and approve promptly |
 | `AUTH_FAILED` after a working session | Session token expired during operation | Run `mm login` to re-authenticate |
+| `TOKEN_REFRESH_FAILED`, or `mm doctor` says it could not refresh the token | The auth server could not renew the session | Run `mm login` again |
+| `UNKNOWN_FLAG` for `--otp-pair` on `mm login` | The flag was removed in CLI v8.0.0 | Use `mm login browser --no-wait`, or `mm login qr` |
 | `RELAY_TIMEOUT` on swap execute | Gasless relay MFA/signing timed out | Run `mm wallet requests watch <polling-id>` — the job may still complete. Do not re-run execute while the job is pending |
 | `RATE_LIMITED` on perps commands | Hyperliquid rate limit (HTTP 429) | Wait briefly and retry |
 | `INVALID_TIF` on `perps open` or `perps quote` | `--tif gtc` or `--tif alo` without a limit order | Add `--type limit --limit-px <price>`, or use `--tif ioc` |
+| `ORDER_REJECTED` mentioning isolated margin on `perps open` or `perps modify` | `--margin cross` on an isolated-only market, or a `--margin` that differs from the open position | Drop `--margin`, or match the `marginMode` shown by `mm perps positions` |
+| `rejected` row for `--isolated-margin` on `perps modify` | The position is cross margin, or the market is `strictIsolated` and the amount is negative | Check `marginMode` in `mm perps positions`. Isolated margin can only be adjusted on isolated positions |
+| `INVALID_DURATION` on `perps twap` | `--minutes` is outside 5 to 1440 or not a whole number | Pass a whole number of minutes from 5 to 1440 |
+| `TWAP_CANCEL_FAILED` on `perps twap cancel` | Wrong ID or symbol, or the TWAP already finished | Run `mm perps twap list` and use the `twapId` and `symbol` shown there |
+| `DECODE_FAILED` on `decode` | `--payload` is not valid calldata | Pass `0x`-prefixed hex calldata of at least 4 bytes |
 | `REDUCE_ONLY_REJECTED` on `perps open` | The reduce-only order would grow or flip the position | Check `mm perps positions` and match the opposite side and a size no larger than the position |
 | `UNSUPPORTED_ROUTE` on `perps vault withdraw` | Deposited vault equity is still locked | Show the unlock time from `lockedUntilTimestamp` in `mm perps vault list` and retry after it |
 | `INSUFFICIENT_BALANCE` on `perps vault deposit` | Perp spendable USDC is below the amount | In standard mode, move spot USDC to perp with `mm perps transfer`, or lower `--amount` |

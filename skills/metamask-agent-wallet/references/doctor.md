@@ -29,7 +29,7 @@ This command does not support additional flags beyond output format options.
 | `skillSource` | string or null | `plugin` (marketplace plugin), `skills-cli` (installed with the `skills` CLI), or `null` |
 | `agentHost` | string or null | Detected calling agent host (`claude-code`, `cursor`, `codex`, `antigravity`, `grok`, …) or `null` |
 | `installSource` | string or null | First-touch channel from `~/.metamask/attribution.json`, or `null` |
-| `hints` | string[] | Actionable guidance, for example missing skills, auth issues, init needed, or version mismatch |
+| `hints` | string[] | Actionable guidance, for example missing skills, auth issues, init needed, or version mismatch. When a session existed but its token could not be refreshed, the auth hint says so and asks for `mm login` again |
 
 ### Skill detection
 

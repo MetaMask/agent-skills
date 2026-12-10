@@ -10,7 +10,7 @@ This reference lists error codes the CLI actually emits. SDK-only or remapped co
 | `AUTH_FAILED` | Authentication failed. Includes missing refresh token cases |
 | `AUTH_ERROR` | Generic authentication error. Includes missing auth token cases |
 | `TOKEN_INVALID` | Invalid CLI token, token pair, or project ID |
-| `TOKEN_REFRESH_FAILED` | Failed to refresh token |
+| `TOKEN_REFRESH_FAILED` | Failed to refresh token. When the auth server returns a server error, the hint says to run `mm login` again; `mm auth status` returns the same `hint` and `mm doctor` says it could not refresh the token |
 | `PAIRING_TIMEOUT` | Login pairing timed out |
 | `PAIRING_EXPIRED` | Pairing session expired |
 | `INVALID_OTP` | Invalid one-time password |
@@ -49,6 +49,7 @@ This reference lists error codes the CLI actually emits. SDK-only or remapped co
 | `MISSING_TYPED_DATA` | EIP-712 typed data payload is missing |
 | `INVALID_TYPED_DATA` | EIP-712 typed data payload is invalid |
 | `CHAIN_ID_MISMATCH` | Typed-data domain chain ID differs from `--chain-id` |
+| `DECODE_FAILED` | `mm decode` could not decode `--payload`. Pass hex-encoded EVM calldata with a `0x` prefix and at least 4 bytes |
 | `UNKNOWN_CHAIN` | Unrecognized chain ID |
 | `UNSUPPORTED_CHAIN` | The command is not supported on this chain. Run `mm chains list` to see supported chains and their features |
 | `INVALID_GAS_TOKEN` | Invalid gas token symbol or address |
@@ -59,6 +60,9 @@ This reference lists error codes the CLI actually emits. SDK-only or remapped co
 | `INVALID_VENUE` | Invalid perpetual venue value |
 | `INVALID_NETWORK` | Invalid network value. Must be `mainnet` or `testnet` |
 | `INVALID_TIF` | Invalid `--tif` on `mm perps open` or `mm perps quote`. Must be `gtc`, `ioc`, or `alo`, and `gtc` or `alo` need `--type limit` with `--limit-px` |
+| `INVALID_MARGIN_MODE` | Invalid `--margin` on `mm perps open`, `mm perps modify`, or `mm perps markets`. Must be `cross` or `isolated` |
+| `INVALID_DURATION` | Invalid `--minutes` on `mm perps twap`. Must be a whole number from 5 to 1440 |
+| `INVALID_TWAP_ID` | Invalid `--twap-id` on `mm perps twap cancel`. Must be a positive integer |
 | `INVALID_WINDOW` | Invalid `--window` on `mm perps funding-rates`. Must be `1h`, `8h`, or `1d` |
 | `INVALID_ASSET` | Invalid asset value |
 | `INVALID_SIDE` | Invalid side value. Must be `long`/`short` or `buy`/`sell` |
@@ -190,10 +194,12 @@ This reference lists error codes the CLI actually emits. SDK-only or remapped co
 | `INSUFFICIENT_BALANCE` | Insufficient balance |
 | `POSITION_NOT_FOUND` | Position not found |
 | `QUOTE_FAILED` | Quote generation failed |
-| `ORDER_REJECTED` | Order rejected |
+| `ORDER_REJECTED` | Order rejected. Also returned when `--margin cross` is used on an isolated-only market, when `--margin` differs from the mode of an open position, and when isolated margin cannot be adjusted |
 | `REDUCE_ONLY_REJECTED` | A `--reduce-only` order on `mm perps open` would increase or flip the position. Check `mm perps positions`, or drop `--reduce-only` if the user wants to add to the position |
 | `ALREADY_SET_ACCOUNT_MODE` | `mm perps account mode set` target matches the current mode. Nothing changed |
 | `CANCEL_FAILED` | Order cancellation failed |
+| `TWAP_ORDER_FAILED` | The venue rejected a `mm perps twap` order |
+| `TWAP_CANCEL_FAILED` | `mm perps twap cancel` failed, such as for an unknown or finished TWAP. Check `mm perps twap list` |
 | `SIGNING_FAILED` | Signing operation failed |
 | `WITHDRAW_FAILED` | Withdrawal failed |
 | `DEPOSIT_FAILED` | Deposit failed |
