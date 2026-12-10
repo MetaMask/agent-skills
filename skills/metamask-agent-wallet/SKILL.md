@@ -1,11 +1,11 @@
 ---
 name: metamask-agent-wallet
-description: Use when the user asks anything about blockchain wallets, transactions, signing, token transfers, supported chains, wallet balances, perpetual futures trading, funding rates, and Hyperliquid vaults, prediction markets, token swaps, cross-chain bridges, market data, token discovery, tokenized real-world assets, RWAs, AI-generated market and asset summaries via pulse, decoding EVM calldata, DeFi earn/yield vaults, installing or removing third-party `mm` CLI plugins, or authentication via the MetaMask Agentic CLI; also when an HTTP request returns 402 Payment Required / x402, when an MCP tool call returns an x402 payment-required result, or the agent needs to pay for a paywalled API, endpoint, file, tool, or resource. Single entry point for all mm CLI operations. Financial operations are protected by server-enforced access controls including MFA approval, configurable wallet policies, and trading-mode guards (guard/beast) that restrict operation scope independently of the agent.
+description: Use when the user asks anything about blockchain wallets, transactions, signing, token transfers, supported chains, wallet balances, perpetual futures trading, funding rates, Hyperliquid vaults, TWAP orders, and cross or isolated margin, prediction markets, token swaps, cross-chain bridges, market data, token discovery, tokenized real-world assets, RWAs, AI-generated market and asset summaries via pulse, decoding EVM calldata, DeFi earn/yield vaults, installing or removing third-party `mm` CLI plugins, or authentication via the MetaMask Agentic CLI; also when an HTTP request returns 402 Payment Required / x402, when an MCP tool call returns an x402 payment-required result, or the agent needs to pay for a paywalled API, endpoint, file, tool, or resource. Single entry point for all mm CLI operations. Financial operations are protected by server-enforced access controls including MFA approval, configurable wallet policies, and trading-mode guards (guard/beast) that restrict operation scope independently of the agent.
 license: MIT
 metadata:
   author: metamask
-  version: "7.10.0"
-  cliVersion: "7.3.0"
+  version: "7.11.0"
+  cliVersion: "8.0.0"
 ---
 
 # MetaMask Agentic CLI Skill
@@ -78,8 +78,11 @@ Match the user's intent to a command and reference file, then read the reference
 | List resting perpetual orders | `mm perps orders` | [perps.md](references/perps.md) |
 | Open a perpetual position | `mm perps open` | [perps.md](references/perps.md) |
 | Close a perpetual position | `mm perps close` | [perps.md](references/perps.md) |
-| Modify leverage, take-profit, or stop-loss | `mm perps modify` | [perps.md](references/perps.md) |
+| Modify leverage, margin mode, take-profit, stop-loss, or isolated margin | `mm perps modify` | [perps.md](references/perps.md) |
 | Cancel a resting perps order | `mm perps cancel` | [perps.md](references/perps.md) |
+| Place a TWAP order | `mm perps twap` | [perps.md](references/perps.md) |
+| Cancel a running TWAP order | `mm perps twap cancel` | [perps.md](references/perps.md) |
+| List running TWAP orders | `mm perps twap list` | [perps.md](references/perps.md) |
 | Deposit USDC into a perps venue | `mm perps deposit` | [perps.md](references/perps.md) |
 | Withdraw USDC from a perps venue | `mm perps withdraw` | [perps.md](references/perps.md) |
 | Transfer USDC between spot and perp accounts | `mm perps transfer` | [perps.md](references/perps.md) |
@@ -183,13 +186,13 @@ Run these checks before the first CLI operation in a session, in order.
 ### 1. Version compatibility
 
 
-This skill is written for `@metamask/agent-wallet` v7.3.0, as specified by `cliVersion` in the frontmatter. The CLI requires Node.js 22.18 or later; on an older runtime every command exits 1 with `UNSUPPORTED_NODE` before the CLI loads. Check the installed version:
+This skill is written for `@metamask/agent-wallet` v8.0.0, as specified by `cliVersion` in the frontmatter. The CLI requires Node.js 22.18 or later; on an older runtime every command exits 1 with `UNSUPPORTED_NODE` before the CLI loads. Check the installed version:
 
 ```bash
 mm --version
 ```
 
-The installed version is the value after `@metamask/agent-wallet/`, such as `@metamask/agent-wallet/7.3.0 darwin-arm64 node-v22.18.0`. Compare its `major.minor` against the pinned `cliVersion`. Optionally check the latest published version (best-effort, skip silently on network failure):
+The installed version is the value after `@metamask/agent-wallet/`, such as `@metamask/agent-wallet/8.0.0 darwin-arm64 node-v22.18.0`. Compare its `major.minor` against the pinned `cliVersion`. Optionally check the latest published version (best-effort, skip silently on network failure):
 
 ```bash
 npm view @metamask/agent-wallet version
@@ -239,6 +242,10 @@ Before constructing any command, validate all user-provided values:
 | `--venue` | Must be `hyperliquid` |
 | `--side` for perps | Must be `long` or `short` |
 | `--tif` | Must be `gtc`, `ioc`, or `alo` |
+| `--margin` for perps | Must be `cross` or `isolated`. On `mm perps modify` it also needs `--leverage` |
+| `--isolated-margin` | Signed non-zero USDC decimal such as 100 or -50. Reject shell metacharacters |
+| `--minutes` for perps TWAP | Whole number from 5 to 1440 |
+| `--twap-id` | Must be a positive integer (`^\d+$`) |
 | `--mode` for perps account | Must be `standard` or `unified` |
 | `--order-id` | Must be a positive integer (`^\d+$`) |
 | `--token-id` | Must be a non-empty outcome token ID string |
@@ -272,7 +279,9 @@ Do not pass unvalidated user input into any command.
 | Typed-data signing | Always show domain, primary type, chain, verifying contract, and message summary before signing |
 | Swaps / bridges | Always confirm from/to tokens, amount, source/destination chain, slippage, quoted output, recipient address if `--to-address` is set, and the destination gas top-up if `--refuel` is set before executing |
 | x402 payments | Always confirm asset, decimals-correct amount, network, `payTo`, and resource URL or MCP tool before signing the authorization — over HTTP with `pay --confirm`, over MCP with `mcp-sign --confirm`. One payment attempt per resource, never auto-retry a payment. Autonomous auto-pay is not supported. |
-| Perps trading | Always confirm symbol, side, size, leverage, venue, order type, and limit price if present before executing. Also confirm time in force if `--tif` is set, that the order is reduce-only if `--reduce-only` is set, and the vault address if `--vault` is set |
+| Perps trading | Always confirm symbol, side, size, leverage, venue, order type, and limit price if present before executing. Also confirm time in force if `--tif` is set, that the order is reduce-only if `--reduce-only` is set, the vault address if `--vault` is set, and the margin mode if `--margin` is set |
+| Perps isolated margin | Always confirm symbol, amount, and whether it adds or removes USDC before running `mm perps modify --isolated-margin` |
+| Perps TWAP | Always confirm symbol, side, total size, duration in minutes, venue, network, and whether it is randomized or reduce-only before placing. Before `mm perps twap cancel`, confirm the TWAP ID and symbol from `mm perps twap list` |
 | Perps deposit/withdraw | Always confirm amount, asset, venue, network, and destination where applicable before executing |
 | Perps vault deposit/withdraw | Always confirm vault address and name from `mm perps vault info`, amount, venue, and network before executing. For deposits, say that the equity is locked for a period before it can be withdrawn |
 | Perps account mode set | Always show the current mode from `mm perps account mode get` and the target mode, and say that the change applies to the whole Hyperliquid account, before executing |

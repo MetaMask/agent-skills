@@ -11,9 +11,9 @@ Most `perps` commands accept these flags (`list-venues` does not):
 | `--venue` | No | Perpetual venue. Defaults to `hyperliquid` |
 | `--network` | No | Target network: `mainnet` or `testnet`. Defaults to `mainnet` |
 
-The `--yes` flag skips interactive confirmation on `open`, `close`, `modify`, and `cancel` only. On `deposit`, `transfer`, and `withdraw`, `--yes` is accepted but has no effect because those commands do not prompt. Perps commands do not use `--wait`.
+The `--yes` flag skips interactive confirmation on `open`, `close`, `modify`, `cancel`, `twap`, and `twap cancel` only. On `deposit`, `transfer`, and `withdraw`, `--yes` is accepted but has no effect because those commands do not prompt. Perps commands do not use `--wait`.
 
-`open`, `close`, `modify`, `cancel`, `positions`, `orders`, and `balance` accept `--vault <address>` to trade or read on behalf of a Hyperliquid vault instead of the connected wallet. `deposit`, `withdraw`, `transfer`, and vault deposits or withdrawals are not available on behalf of a vault and return `UNSUPPORTED_ROUTE`. In BYOK mode with an encrypted mnemonic, state-changing commands also accept `--password` to unlock the mnemonic. Set `MM_PASSWORD` env var instead of passing inline.
+`open`, `close`, `modify`, `cancel`, `twap`, `twap cancel`, `twap list`, `positions`, `orders`, and `balance` accept `--vault <address>` to trade or read on behalf of a Hyperliquid vault instead of the connected wallet. `deposit`, `withdraw`, `transfer`, and vault deposits or withdrawals are not available on behalf of a vault and return `UNSUPPORTED_ROUTE`. In BYOK mode with an encrypted mnemonic, state-changing commands also accept `--password` to unlock the mnemonic. Set `MM_PASSWORD` env var instead of passing inline.
 
 ## `perps markets` Command
 
@@ -22,7 +22,7 @@ List perpetual markets for a venue.
 ### Syntax
 
 ```bash
-mm perps markets [--venue <venue>] [--network <network>] [--symbol <symbol>] [--symbols <list>] [--dex <name>]
+mm perps markets [--venue <venue>] [--network <network>] [--symbol <symbol>] [--symbols <list>] [--dex <name>] [--margin <mode>]
 ```
 
 ### Supported Flags
@@ -34,6 +34,11 @@ mm perps markets [--venue <venue>] [--network <network>] [--symbol <symbol>] [--
 | `--symbol` | No | Filter to a single market symbol such as BTC |
 | `--symbols` | No | Comma-separated market symbols to filter such as BTC,ETH,SOL |
 | `--dex` | No | HIP-3 DEX name; omit for the main Hyperliquid DEX. Run `mm perps dexs` to see options |
+| `--margin` | No | Filter by margin mode: `isolated` returns isolated-only markets, and `cross` returns markets that support cross margin. Any other value returns `INVALID_MARGIN_MODE` |
+
+### Output
+
+Each market may include `onlyIsolated: true` when it only supports isolated margin, and `venueMarginMode` with the Hyperliquid value `strictIsolated` or `noCross` when the venue sets one. A `strictIsolated` market only lets you add isolated margin, not remove it.
 
 ### Example
 
@@ -42,6 +47,7 @@ mm perps markets --venue hyperliquid
 mm perps markets --venue hyperliquid --symbol BTC
 mm perps markets --venue hyperliquid --symbols BTC,ETH,SOL --network testnet
 mm perps markets --venue hyperliquid --dex <name from mm perps dexs>
+mm perps markets --venue hyperliquid --margin isolated
 ```
 
 ## `perps balance` Command
@@ -75,6 +81,8 @@ mm perps balance --venue hyperliquid --all-dexes
 ## `perps positions` Command
 
 List open positions for the connected wallet on a venue.
+
+Each position may include `marginMode`, either `cross` or `isolated`.
 
 With `--funding`, each position also carries `fundingRate`, the current hourly market rate in the same units as `mm perps markets`. The field is omitted when the markets request fails; the positions still return.
 
@@ -198,7 +206,7 @@ Open a new perpetual position by placing an order.
 ### Syntax
 
 ```bash
-mm perps open [--venue <venue>] --symbol <symbol> --side <side> --size <size> --leverage <leverage> [--type <type>] [--limit-px <price>] [--tif <tif>] [--max-slippage-bps <bps>] [--reduce-only] [--network <network>] [--vault <address>] [--dry-run] [--yes] [--password <password>] [--wallet-timeout <seconds>]
+mm perps open [--venue <venue>] --symbol <symbol> --side <side> --size <size> --leverage <leverage> [--margin <mode>] [--type <type>] [--limit-px <price>] [--tif <tif>] [--max-slippage-bps <bps>] [--reduce-only] [--network <network>] [--vault <address>] [--dry-run] [--yes] [--password <password>] [--wallet-timeout <seconds>]
 ```
 
 ### Supported Flags
@@ -210,6 +218,7 @@ mm perps open [--venue <venue>] --symbol <symbol> --side <side> --size <size> --
 | `--side` | Yes | Position direction: `long` or `short` |
 | `--size` | Yes | Size in base asset, human-readable such as 0.01 or 1 |
 | `--leverage` | Yes | Leverage multiplier as a positive integer such as 5 or 10 |
+| `--margin` | No | Margin mode: `cross` or `isolated`. Omit to keep the market default. Isolated-only markets reject `cross` with `ORDER_REJECTED`. With an open position on the symbol, the mode must match that position, otherwise `ORDER_REJECTED`. Any other value returns `INVALID_MARGIN_MODE` |
 | `--type` | No | Order type: `market` or `limit`. Defaults to `market` |
 | `--limit-px` | If `--type limit` | Limit price; required when `--type` is `limit` such as 60000 for BTC |
 | `--tif` | No | Time in force: `gtc`, `ioc`, or `alo`. `alo` is post-only. `gtc` and `alo` require `--type limit` and `--limit-px`; `ioc` works with any order type. Omit to keep the defaults: `ioc` for market and `gtc` for limit. Invalid values or combinations return `INVALID_TIF` |
@@ -230,7 +239,12 @@ mm perps open --venue hyperliquid --symbol ETH --side short --size 1 --leverage 
 mm perps open --venue hyperliquid --symbol BTC --side long --size 0.05 --leverage 3 --dry-run
 mm perps open --venue hyperliquid --symbol BTC --side short --size 0.01 --leverage 5 --reduce-only
 mm perps open --venue hyperliquid --symbol ETH --side long --size 1 --leverage 5 --type limit --limit-px 2400 --tif alo
+mm perps open --venue hyperliquid --symbol BTC --side long --size 0.01 --leverage 5 --margin isolated
 ```
+
+### Output
+
+The confirmation prompt shows `[cross]` or `[isolated]` when `--margin` is set. `--dry-run` output includes the effective `marginMode` when the venue resolves one.
 
 ## `perps orders` Command
 
@@ -300,12 +314,12 @@ mm perps close --venue hyperliquid --symbol BTC --dry-run
 
 ## `perps modify` Command
 
-Modify leverage, take-profit, or stop-loss for an existing position.
+Modify leverage, margin mode, take-profit, stop-loss, or isolated margin for an existing position.
 
 ### Syntax
 
 ```bash
-mm perps modify [--venue <venue>] --symbol <symbol> [--leverage <leverage>] [--tp <price>] [--sl <price>] [--network <network>] [--vault <address>] [--dry-run] [--yes] [--password <password>] [--wallet-timeout <seconds>]
+mm perps modify [--venue <venue>] --symbol <symbol> [--leverage <leverage>] [--margin <mode>] [--tp <price>] [--sl <price>] [--isolated-margin <usdc>] [--network <network>] [--vault <address>] [--dry-run] [--yes] [--password <password>] [--wallet-timeout <seconds>]
 ```
 
 ### Supported Flags
@@ -315,8 +329,10 @@ mm perps modify [--venue <venue>] --symbol <symbol> [--leverage <leverage>] [--t
 | `--venue` | No | Perpetual venue. Defaults to `hyperliquid` |
 | `--symbol` | Yes | Market symbol such as BTC, ETH, or SOL |
 | `--leverage` | No | New leverage multiplier as a positive integer such as 5 or 10 |
+| `--margin` | No | Margin mode `cross` or `isolated`, set together with the leverage. Requires `--leverage`, otherwise `INVALID_INPUT`. It cannot change the mode of an open position, and isolated-only markets reject `cross`; both return `ORDER_REJECTED` |
 | `--tp` | No | Take-profit trigger price, human-readable such as 3000 or 2500.50 |
 | `--sl` | No | Stop-loss trigger price, human-readable such as 2000 or 1800.75 |
+| `--isolated-margin` | No | Signed USDC amount to add to or remove from an isolated position's margin, such as 100 to add or -50 to remove. Zero or a non-number returns `INVALID_INPUT`. Only works on isolated positions, and a `strictIsolated` market only allows adding |
 | `--network` | No | Target network: `mainnet` or `testnet`. Defaults to `mainnet` |
 | `--vault` | No | Hyperliquid vault address, 0x-prefixed hex, to trade on behalf of a vault you lead. Malformed values return `INVALID_ADDRESS` |
 | `--dry-run` | No | Preview the modify action without signing or submitting |
@@ -326,7 +342,12 @@ mm perps modify [--venue <venue>] --symbol <symbol> [--leverage <leverage>] [--t
 
 ### Validation Rules
 
-- At least one of `--leverage`, `--tp`, or `--sl` must be provided.
+- At least one of `--leverage`, `--tp`, `--sl`, or `--isolated-margin` must be provided, otherwise `MISSING_FLAG`.
+- `--margin` requires `--leverage`.
+
+### Output
+
+One row per action with `venue`, `symbol`, `status`, and `orderId` or `error` where present. The leverage row includes `marginMode` when known. An `--isolated-margin` adjustment the venue refuses, such as on a cross position, does not fail the command: its row has `status: rejected` and an `error`, so check every row.
 
 ### Example
 
@@ -334,6 +355,9 @@ mm perps modify [--venue <venue>] --symbol <symbol> [--leverage <leverage>] [--t
 mm perps modify --venue hyperliquid --symbol BTC --leverage 10
 mm perps modify --venue hyperliquid --symbol ETH --tp 3000 --sl 2000
 mm perps modify --venue hyperliquid --symbol BTC --leverage 3 --dry-run
+mm perps modify --venue hyperliquid --symbol BTC --leverage 5 --margin isolated
+mm perps modify --venue hyperliquid --symbol BTC --isolated-margin 100
+mm perps modify --venue hyperliquid --symbol BTC --isolated-margin -50 --dry-run
 ```
 
 ## `perps cancel` Command
@@ -367,6 +391,108 @@ mm perps cancel --venue hyperliquid --order-id 12345
 mm perps cancel --venue hyperliquid --order-id 12345 --symbol BTC
 mm perps cancel --venue hyperliquid --order-id 12345 --dry-run
 mm perps cancel --venue hyperliquid --order-id 12345 --yes
+```
+
+## `perps twap` Command
+
+Place a Hyperliquid TWAP order, which splits the total size into slices executed over a set number of minutes.
+
+### Syntax
+
+```bash
+mm perps twap [--venue <venue>] --symbol <symbol> --side <side> --size <size> --minutes <minutes> [--randomize] [--reduce-only] [--network <network>] [--vault <address>] [--dry-run] [--yes] [--password <password>] [--wallet-timeout <seconds>]
+```
+
+### Supported Flags
+
+| Name | Required | Description |
+| --- | --- | --- |
+| `--venue` | No | Perpetual venue. Defaults to `hyperliquid` |
+| `--symbol` | Yes | Market symbol such as BTC, ETH, or SOL |
+| `--side` | Yes | Position direction: `long` or `short` |
+| `--size` | Yes | Total size in base asset, human-readable such as 1.5 |
+| `--minutes` | Yes | Duration as a whole number of minutes from 5 to 1440, which is 24 hours. Any other value returns `INVALID_DURATION` |
+| `--randomize` | No | Randomize slice timing. Slices are evenly spaced by default |
+| `--reduce-only` | No | Only reduce or close the existing position |
+| `--network` | No | Target network: `mainnet` or `testnet`. Defaults to `mainnet` |
+| `--vault` | No | Hyperliquid vault address, 0x-prefixed hex, to trade on behalf of a vault you lead. Malformed values return `INVALID_ADDRESS` |
+| `--dry-run` | No | Validate the order and return `venue`, `symbol`, `size`, `notional`, `minutes`, and a `prepared` status without signing |
+| `--yes` | No | Skip interactive confirmation |
+| `--password` | No | Password to unlock the BYOK mnemonic. Only applies to BYOK mode. Set `MM_PASSWORD` env var instead of passing inline |
+| `--wallet-timeout` | No | Seconds to wait per wallet job including MFA and signing, max 600. Overrides config `walletTimeoutSeconds` |
+
+### Output
+
+`venue`, `symbol`, and the `twapId` assigned by the venue. Keep the `twapId` to cancel the order later. A venue rejection returns `TWAP_ORDER_FAILED`.
+
+### Example
+
+```bash
+mm perps twap --venue hyperliquid --symbol BTC --side long --size 0.5 --minutes 60 --dry-run
+mm perps twap --venue hyperliquid --symbol BTC --side long --size 0.5 --minutes 60
+mm perps twap --venue hyperliquid --symbol ETH --side short --size 2 --minutes 30 --randomize --reduce-only
+```
+
+## `perps twap cancel` Command
+
+Cancel a running TWAP order.
+
+### Syntax
+
+```bash
+mm perps twap cancel [--venue <venue>] --symbol <symbol> --twap-id <id> [--network <network>] [--vault <address>] [--dry-run] [--yes] [--password <password>] [--wallet-timeout <seconds>]
+```
+
+### Supported Flags
+
+| Name | Required | Description |
+| --- | --- | --- |
+| `--venue` | No | Perpetual venue. Defaults to `hyperliquid` |
+| `--symbol` | Yes | Market symbol of the TWAP such as BTC |
+| `--twap-id` | Yes | TWAP order ID from `mm perps twap` or `mm perps twap list`. Must be a positive integer, otherwise `INVALID_TWAP_ID` |
+| `--network` | No | Target network: `mainnet` or `testnet`. Defaults to `mainnet` |
+| `--vault` | No | Hyperliquid vault address, 0x-prefixed hex, to trade on behalf of a vault you lead. Malformed values return `INVALID_ADDRESS` |
+| `--dry-run` | No | Echo the cancel without signing. It does not check that the TWAP exists |
+| `--yes` | No | Skip interactive confirmation |
+| `--password` | No | Password to unlock the BYOK mnemonic. Only applies to BYOK mode. Set `MM_PASSWORD` env var instead of passing inline |
+| `--wallet-timeout` | No | Seconds to wait per wallet job including MFA and signing, max 600. Overrides config `walletTimeoutSeconds` |
+
+### Output
+
+`venue`, `twapId`, `ok`, and `error` when the venue reports one. A failed cancel returns `TWAP_CANCEL_FAILED`.
+
+### Example
+
+```bash
+mm perps twap cancel --venue hyperliquid --symbol BTC --twap-id 12345
+```
+
+## `perps twap list` Command
+
+List running TWAP orders for the connected wallet. Read-only.
+
+### Syntax
+
+```bash
+mm perps twap list [--venue <venue>] [--network <network>] [--vault <address>]
+```
+
+### Supported Flags
+
+| Name | Required | Description |
+| --- | --- | --- |
+| `--venue` | No | Perpetual venue. Defaults to `hyperliquid` |
+| `--network` | No | Target network: `mainnet` or `testnet`. Defaults to `mainnet` |
+| `--vault` | No | Hyperliquid vault address, 0x-prefixed hex, to read the vault's TWAPs instead of the connected wallet's. Malformed values return `INVALID_ADDRESS` |
+
+### Output
+
+One row per running TWAP with `twapId`, `symbol`, `side`, `size`, `executedSize`, `executedNotional`, `minutes`, `reduceOnly`, `randomize`, `timestamp`, and `status`. Finished or cancelled TWAPs are not listed.
+
+### Example
+
+```bash
+mm perps twap list --venue hyperliquid
 ```
 
 ## `perps deposit` Command
@@ -671,5 +797,6 @@ mm perps account mode set --venue hyperliquid --mode unified
 
 ## Notes
 
+- To check whether a position is cross or isolated, read `marginMode` from `mm perps positions`. To find markets that only allow isolated margin, use `mm perps markets --margin isolated`.
 - If the user does not mention a token symbol, use `mm perps markets` to list available markets and confirm the symbol with the user before proceeding.
 - To answer "how much funding have I paid or earned", use `mm perps funding` for the payment ledger or the `funding` object from `mm perps positions` for running totals. To answer "what is the funding rate", use `mm perps funding-rates` for history or `mm perps positions --funding` and `mm perps markets` for the current rate.

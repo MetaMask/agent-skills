@@ -66,7 +66,7 @@ Sign in to the CLI. On a TTY, bare `mm login` shows a method picker (MetaMask Mo
 ### Syntax
 
 ```bash
-mm login [qr | browser] [--token <token>] [--timeout <seconds>] [--otp-pair] [--no-wait]
+mm login [qr | browser] [--token <token>] [--timeout <seconds>] [--no-wait]
 ```
 
 ### Supported Flags
@@ -74,28 +74,27 @@ mm login [qr | browser] [--token <token>] [--timeout <seconds>] [--otp-pair] [--
 | Name | Required | Description |
 | --- | --- | --- |
 | `--token` | No | Pre-minted CLI token in `cliToken:cliRefreshToken` format. Can also be set via the `MM_CLI_TOKEN` env var |
-| `--timeout` | No | Seconds to wait for QR or browser callback |
-| `--otp-pair` | No | Use the legacy MWP 6-digit pairing-code flow for browser login instead of the default paste-token flow. Only valid with `browser`. Cannot be combined with `--no-wait` or `--token` |
-| `--no-wait` | No | Print the sign-in URL and exit without waiting, for non-interactive or CI use. Not supported with QR login or `--otp-pair`. Complete later with `mm login --token` |
+| `--timeout` | No | Seconds to wait for QR pairing. Only affects QR login |
+| `--no-wait` | No | Print the sign-in URL and exit without waiting, for non-interactive or CI use. Not supported with QR login. Complete later with `mm login --token` |
 
 ### Example
 
 ```bash
 mm login browser
 mm login browser --no-wait
-mm login browser --otp-pair
 mm login --token "cliToken:cliRefreshToken"
 ```
 
 ### Note
 
 - `mm login browser`, the default, opens the dashboard URL and prompts the user to paste a CLI token in `cliToken:cliRefreshToken` format. This is the recommended flow for agents.
-- `mm login browser --otp-pair` restores the legacy MWP 6-digit pairing-code flow.
+- Browser login opens the Developer Dashboard at `https://developer.metamask.com`.
+- `--otp-pair` was removed in CLI v8.0.0. Browser login always uses the paste-token flow or `--no-wait`, and passing `--otp-pair` fails with `UNKNOWN_FLAG`.
 - If already authenticated, the CLI returns `ALREADY_AUTHENTICATED`. Run `mm logout` first, then log in again.
 - `mm login qr`, scan with MetaMask Mobile, is available on all environments, including production.
 - Pairing codes tolerate `-` and whitespace separators, so `608-225` is equivalent to `608225`.
 - Use `mm login browser --no-wait` for non-interactive/CI flows. The command prints a sign-in URL; the user completes login in the browser via Google or Email. Bare `mm login --no-wait` fails without a TTY because no method is selected.
-- `--no-wait` is not supported with QR login or `--otp-pair`. Complete authentication later with `mm login --token`.
+- `--no-wait` is not supported with QR login. Complete authentication later with `mm login --token`.
 - After a successful login in server-wallet mode, the CLI automatically syncs existing wallets from the server. Run `mm wallet list` immediately — no need to re-run `mm init`. In BYOK mode, no sync occurs; run `mm init` to configure the wallet.
 
 ## `auth status` Command
@@ -118,6 +117,10 @@ This command does not support additional flags beyond output format options.
 mm auth status
 mm auth status --toon
 ```
+
+### Output
+
+When the session is not valid, the output has `authenticated: false`, a `reason`, and a `hint` where one applies. If the auth server failed to refresh the token, the `hint` says to run `mm login` again.
 
 ## `logout` Command
 
