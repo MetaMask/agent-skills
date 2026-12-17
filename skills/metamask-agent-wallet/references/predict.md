@@ -476,15 +476,19 @@ View your Predict positions.
 ### Syntax
 
 ```bash
-mm predict positions [--market <id>] [--password <password>]
+mm predict positions [--market <condition-id>] [--password <password>]
 ```
 
 ### Supported Flags
 
 | Name | Required | Description |
 | --- | --- | --- |
-| `--market` | No | Market slug, ID, or condition ID. Run `mm predict markets search` or `mm predict markets list` to find markets |
+| `--market` | No | Market condition ID (`0x…`). Slugs are rejected with `PREDICT_POSITIONS_INVALID_MARKET`. Run `mm predict markets get --market <slug>` to get the condition ID |
 | `--password` | No | Password to unlock the BYOK mnemonic. Only applies to BYOK mode. Set `MM_PASSWORD` env var instead of passing inline |
+
+### Output
+
+Each position includes `size` and `currentValue`. The CLI reads every page of holdings, so the printed total value covers all positions. There is no pagination cursor.
 
 ### Example
 
@@ -724,7 +728,7 @@ List closed Predict positions by default, or trade/redeem activity with `--type 
 ### Syntax
 
 ```bash
-mm predict history [--type <type>] [--limit <n>] [--offset <n>] [--start <unix>] [--end <unix>] [--sort-by <field>] [--sort-direction <dir>] [--side <side>] [--password <password>]
+mm predict history [--type <type>] [--limit <n>] [--cursor <cursor>] [--start <unix>] [--end <unix>] [--sort-by <field>] [--sort-direction <dir>] [--side <side>] [--password <password>]
 ```
 
 ### Supported Flags
@@ -733,10 +737,10 @@ mm predict history [--type <type>] [--limit <n>] [--offset <n>] [--start <unix>]
 | --- | --- | --- |
 | `--type` | No | History source: `closed` by default, `trade`, or `redeem` |
 | `--limit` | No | Page size, 1-500. Closed max 50, trade/redeem default 100 |
-| `--offset` | No | Pagination offset, zero-based |
+| `--cursor` | No | Pagination cursor from the previous page's `nextCursor`, printed in the next-page hint. `--offset` was removed in CLI v9.0.0 |
 | `--start` | No | Lower-bound activity time in unix seconds. Only applies to trade and redeem types |
 | `--end` | No | Upper-bound activity time in unix seconds. Only applies to trade and redeem types |
-| `--sort-by` | No | Sort field. For `--type closed`: `realizedpnl`, `title`, `price`, `avgprice`, or `timestamp`. For `--type trade` or `redeem`: `timestamp` by default, `tokens`, or `cash` |
+| `--sort-by` | No | Sort field. For `--type closed`: `realizedpnl`, `price`, `avgprice`, or `timestamp`. For `--type trade` or `redeem`: only `timestamp`, the default. `title`, `tokens`, and `cash` were removed in CLI v9.0.0 and return `INVALID_SORT_BY` |
 | `--sort-direction` | No | Sort direction: `asc` or `desc` |
 | `--side` | No | Filter trades by side: `buy` or `sell`. Only applies to `--type trade` |
 | `--password` | No | Password to unlock the BYOK mnemonic. Only applies to BYOK mode. Set `MM_PASSWORD` env var instead of passing inline |
@@ -764,7 +768,7 @@ mm predict history [--type <type>] [--limit <n>] [--offset <n>] [--start <unix>]
 | `result` | Trade rows only: settlement status `won`, `lost`, or `pending` |
 | `amountWon` | Trade rows only, if redeemed: redeem payout in USDC |
 
-Pagination: when `hasMore` is `true`, the CLI auto-generates a next-page command hint with the correct `--limit`, `--offset`, `--type`, `--start`, and `--end` values.
+Pagination: when another page exists, the result carries `nextCursor` and `hasMore: true`, and the CLI prints a next-page command hint with the correct `--limit`, `--cursor`, `--type`, `--start`, `--end`, `--sort-by`, `--sort-direction`, and `--side` values. Without `nextCursor` there are no more pages.
 
 ### Example
 
@@ -772,7 +776,8 @@ Pagination: when `hasMore` is `true`, the CLI auto-generates a next-page command
 mm predict history
 mm predict history --type trade --limit 10
 mm predict history --type redeem --limit 10
-mm predict history --type trade --side buy --sort-by cash --sort-direction desc
+mm predict history --type trade --side buy --sort-direction desc
+mm predict history --limit 50 --cursor <nextCursor from the previous page>
 mm predict history --type closed --sort-by realizedpnl --sort-direction desc
 mm predict history --type trade --start 1719792000 --end 1719878400
 ```

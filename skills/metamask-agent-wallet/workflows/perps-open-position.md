@@ -95,6 +95,12 @@ For a post-only limit order that must rest on the book, add `--tif alo` to both 
 
 To only shrink or close an existing position, for example a take-profit style exit placed as a limit order, add `--reduce-only` and use the side opposite the position.
 
+If the user asks for isolated or cross margin, add `--margin isolated` or `--margin cross` to the open. `mm perps quote` has no `--margin` flag. Omitting it keeps the market default. Isolated-only markets reject `cross`, and an existing position on the symbol keeps its mode, so a different `--margin` is rejected. Check `marginMode` in `mm perps positions` first.
+
+To spread a large order over time instead of filling it at once, use `mm perps twap` with `--minutes` from 5 to 1440. Run it with `--dry-run` first, confirm with the user, and keep the returned `twapId` for `mm perps twap cancel`. See `references/perps.md`.
+
+To ladder limit orders across a price range, use `mm perps scale` with `--total-size`, `--start-price`, `--end-price`, and `--count` from 2 to 50. Run it with `--dry-run` first and show the user every child price and size before placing. Each order must be at least $10 notional, so lower `--count` if the dry run says so. The children rest as normal limit orders: list them with `mm perps orders` and cancel one with `mm perps cancel --order-id`. See `references/perps.md`.
+
 ## Open
 
 Remove `--dry-run` only after explicit user confirmation:

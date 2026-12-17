@@ -7,10 +7,10 @@ This reference lists error codes the CLI actually emits. SDK-only or remapped co
 | Code | Meaning |
 | --- | --- |
 | `ALREADY_AUTHENTICATED` | Valid session already exists; run `mm logout` before logging in again |
-| `AUTH_FAILED` | Authentication failed. Includes missing refresh token cases |
-| `AUTH_ERROR` | Generic authentication error. Includes missing auth token cases |
+| `AUTH_FAILED` | Authentication failed. Includes missing refresh token cases. Also returned when the profile token exchange is rejected: on HTTP 401 the hint says to run `mm login`, otherwise it says no MetaMask profile is linked to the account |
+| `AUTH_ERROR` | Generic authentication error. Includes missing auth token cases, and a profile token exchange that failed because the auth server is unavailable |
 | `TOKEN_INVALID` | Invalid CLI token, token pair, or project ID |
-| `TOKEN_REFRESH_FAILED` | Failed to refresh token |
+| `TOKEN_REFRESH_FAILED` | Failed to refresh token. When the auth server returns a server error, the hint says to run `mm login` again; `mm auth status` returns the same `hint` and `mm doctor` says it could not refresh the token |
 | `PAIRING_TIMEOUT` | Login pairing timed out |
 | `PAIRING_EXPIRED` | Pairing session expired |
 | `INVALID_OTP` | Invalid one-time password |
@@ -49,6 +49,7 @@ This reference lists error codes the CLI actually emits. SDK-only or remapped co
 | `MISSING_TYPED_DATA` | EIP-712 typed data payload is missing |
 | `INVALID_TYPED_DATA` | EIP-712 typed data payload is invalid |
 | `CHAIN_ID_MISMATCH` | Typed-data domain chain ID differs from `--chain-id` |
+| `DECODE_FAILED` | `mm decode` could not decode `--payload`. Pass hex-encoded EVM calldata with a `0x` prefix and at least 4 bytes |
 | `UNKNOWN_CHAIN` | Unrecognized chain ID |
 | `UNSUPPORTED_CHAIN` | The command is not supported on this chain. Run `mm chains list` to see supported chains and their features |
 | `INVALID_GAS_TOKEN` | Invalid gas token symbol or address |
@@ -58,7 +59,11 @@ This reference lists error codes the CLI actually emits. SDK-only or remapped co
 | `INVALID_MNEMONIC` | BYOK mnemonic is invalid |
 | `INVALID_VENUE` | Invalid perpetual venue value |
 | `INVALID_NETWORK` | Invalid network value. Must be `mainnet` or `testnet` |
-| `INVALID_TIF` | Invalid `--tif` on `mm perps open` or `mm perps quote`. Must be `gtc`, `ioc`, or `alo`, and `gtc` or `alo` need `--type limit` with `--limit-px` |
+| `INVALID_TIF` | Invalid `--tif` on `mm perps open` or `mm perps quote`. Must be `gtc`, `ioc`, or `alo`, and `gtc` or `alo` need `--type limit` with `--limit-px`. On `mm perps scale` only `gtc` or `alo` |
+| `INVALID_MARGIN_MODE` | Invalid `--margin` on `mm perps open`, `mm perps modify`, `mm perps scale`, or `mm perps markets`. Must be `cross` or `isolated` |
+| `INVALID_COUNT` | Invalid `--count` on `mm perps scale`. Must be a whole number of at least 2 |
+| `INVALID_DURATION` | Invalid `--minutes` on `mm perps twap`. Must be a whole number from 5 to 1440 |
+| `INVALID_TWAP_ID` | Invalid `--twap-id` on `mm perps twap cancel`. Must be a positive integer |
 | `INVALID_WINDOW` | Invalid `--window` on `mm perps funding-rates`. Must be `1h`, `8h`, or `1d` |
 | `INVALID_ASSET` | Invalid asset value |
 | `INVALID_SIDE` | Invalid side value. Must be `long`/`short` or `buy`/`sell` |
@@ -184,16 +189,18 @@ This reference lists error codes the CLI actually emits. SDK-only or remapped co
 | `INVALID_AMOUNT` | Invalid amount. Uses the shared amount parser — see the Validation Errors entry for accepted formats and the `reason`/hint fields |
 | `INVALID_SIZE` | Invalid position size |
 | `INVALID_LEVERAGE` | Invalid leverage value |
-| `INVALID_PRICE` | Invalid price |
+| `INVALID_PRICE` | Invalid price. On `mm perps scale`, also returned when `--start-price` and `--end-price` are equal |
 | `INVALID_SLIPPAGE` | Invalid slippage value |
 | `INVALID_ADDRESS` | Invalid address |
 | `INSUFFICIENT_BALANCE` | Insufficient balance |
 | `POSITION_NOT_FOUND` | Position not found |
 | `QUOTE_FAILED` | Quote generation failed |
-| `ORDER_REJECTED` | Order rejected |
+| `ORDER_REJECTED` | Order rejected. Also returned when `--margin cross` is used on an isolated-only market, when `--margin` differs from the mode of an open position, and when isolated margin cannot be adjusted |
 | `REDUCE_ONLY_REJECTED` | A `--reduce-only` order on `mm perps open` would increase or flip the position. Check `mm perps positions`, or drop `--reduce-only` if the user wants to add to the position |
 | `ALREADY_SET_ACCOUNT_MODE` | `mm perps account mode set` target matches the current mode. Nothing changed |
 | `CANCEL_FAILED` | Order cancellation failed |
+| `TWAP_ORDER_FAILED` | The venue rejected a `mm perps twap` order |
+| `TWAP_CANCEL_FAILED` | `mm perps twap cancel` failed, such as for an unknown or finished TWAP. Check `mm perps twap list` |
 | `SIGNING_FAILED` | Signing operation failed |
 | `WITHDRAW_FAILED` | Withdrawal failed |
 | `DEPOSIT_FAILED` | Deposit failed |
@@ -230,7 +237,8 @@ This reference lists error codes the CLI actually emits. SDK-only or remapped co
 | `PREDICT_GEOBLOCKED` | Polymarket is not available in your region; Predict features cannot be used from this location. Emitted by `mm predict setup` as a region guard and surfaced by `mm predict geoblock` |
 | `UNSUPPORTED_PREDICT_CHAIN` | Predict chain not supported |
 | `PREDICT_HISTORY_CONDITION_REQUIRED` | Condition ID is required for `predict history get` |
-| `PREDICT_HISTORY_INVALID_SORT_BY` | Invalid sort-by key for the history mode. Closed: `realizedpnl`, `title`, `price`, `avgprice`, `timestamp`. Trade/redeem: `timestamp`, `tokens`, `cash` |
+| `PREDICT_HISTORY_INVALID_SORT_BY` | Invalid sort-by key for the history mode. Closed: `realizedpnl`, `price`, `avgprice`, `timestamp`. Trade/redeem: `timestamp` only |
+| `PREDICT_POSITIONS_INVALID_MARKET` | `mm predict positions --market` was given a slug. It takes a condition ID. Run `mm predict markets get --market <slug>` to get the condition ID |
 | `POLYMARKET_FUNDING_CHAIN_UNSUPPORTED` | Deposit funding is only configured for Polygon, chain ID 137. Use the supported chain or fund Amoy manually for testnet |
 
 ## Earn Errors

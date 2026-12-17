@@ -44,7 +44,7 @@ mm config set experimentalPlugins false
 
 | Intent | Command | Beta gate |
 | --- | --- | --- |
-| List installed plugins | `mm plugins` | No |
+| List installed plugins and their declared scopes | `mm plugins` | No |
 | Show a plugin's version, location, and commands | `mm plugins inspect <plugin>` | No |
 | Install from npm | `mm plugins install <pkg>` | Yes |
 | Update installed plugins | `mm plugins update [<pkg>]` | Yes |
@@ -62,13 +62,15 @@ These commands come from oclif rather than the host command layer, so the global
 
 | Command | Flags |
 | --- | --- |
-| `mm plugins` | `--json`, `--core` to include core plugins |
+| `mm plugins` | `--json` |
 | `mm plugins inspect` | `--json`, `--verbose` |
 | `mm plugins install` | `--json`, `--force`, `--silent`, `--verbose`, `--accept-permissions` |
 | `mm plugins update` | `--verbose` |
 | `mm plugins link` | `--install`, `--verbose` |
 | `mm plugins uninstall` | `--verbose` |
 | `mm plugins reset` | `--hard`, `--reinstall` |
+
+`mm plugins` lists only user-installed and linked plugins. Each text line reads `<name> <version> [scopes: <capabilities>]`, or `[scopes: none]`, and `--json` returns `name`, `version`, and `scopes` per plugin. The scopes are the capabilities the plugin's manifest declares, top-level and per-command combined, which is the same list the install consent screen shows. Use them to answer what a plugin can ask for.
 
 The host help cannot resolve `mm plugins install --help`. Use the colon form instead, such as `mm plugins:install --help`.
 

@@ -10,6 +10,57 @@ catch up if you are on an older skill version — apply the entries above yours 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and the skills follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.12.0] — targets CLI v9.0.0
+
+### Added
+
+- `mm perps scale` in `references/perps.md` for a batch of evenly spaced limit orders between `--start-price` and `--end-price`. The docs cover `--total-size`, `--count` from 2 to 50, `--leverage`, `--margin`, `--tif gtc|alo`, `--reduce-only`, `--vault`, the `--dry-run` child list, the $10 minimum per order, and that some children can be rejected while others rest.
+- SKILL.md routing row, input validation rules for `--total-size`, `--start-price`, `--end-price`, and `--count`, and a confirmation rule for scale orders that requires a dry run first. The `description` now also triggers on scale orders.
+- Scale order guidance in `workflows/perps-open-position.md`.
+- A note in `references/perps.md` that `open`, `close`, and `scale` register executed orders with the MetaMask Perps API on a best-effort basis, and that a failed registration does not mean the trade failed.
+- `INVALID_COUNT` and `PREDICT_POSITIONS_INVALID_MARKET` in `references/errors.md`, with matching rows in `workflows/troubleshooting.md`, plus rows for `INVALID_INPUT` on `perps scale` and `wallet create --name`, and for the removed `predict history` flag and sort keys.
+- Output of `mm predict positions` in `references/predict.md`: `size` and `currentValue`, and every page of holdings is read.
+- Declared scopes on the `mm plugins` list, in text and `--json`, in `references/plugins.md`.
+- Wallet name rules for `mm wallet create --name` in `references/wallet.md` and SKILL.md: up to 400 characters of letters, numbers, spaces, and `_ - . + / =`.
+
+### Changed
+
+- `mm predict history` is cursor-paged. `references/predict.md` and `workflows/predict-history.md` now use `--cursor <nextCursor>` and the next-page hint instead of `--offset`.
+- `mm predict history --sort-by` accepts `realizedpnl`, `price`, `avgprice`, or `timestamp` for closed positions, and only `timestamp` for trade and redeem.
+- `mm predict positions --market` takes a condition ID. Slugs return `PREDICT_POSITIONS_INVALID_MARKET`.
+- `AUTH_FAILED` and `AUTH_ERROR` in `references/errors.md` cover profile token exchange failures. `INVALID_PRICE`, `INVALID_TIF`, and `INVALID_MARGIN_MODE` also cover `mm perps scale`.
+- Bumped `cliVersion` to `9.0.0`.
+
+### Removed
+
+- `--offset` on `mm predict history`, and the sort keys `title`, `tokens`, and `cash`. The CLI removed them because the Polymarket Data API v2 rejects them.
+- `--core` on `mm plugins` from `references/plugins.md`. The list command no longer accepts it.
+
+## [7.11.0] — targets CLI v8.0.0
+
+### Added
+
+- `mm perps twap`, `mm perps twap cancel`, and `mm perps twap list` in `references/perps.md` for Hyperliquid TWAP orders. The docs cover the 5 to 1440 minute duration, `--randomize`, `--reduce-only`, `--vault`, the `twapId` needed to cancel, and that `twap cancel --dry-run` does not check that the TWAP exists.
+- `--margin cross|isolated` on `mm perps open` and `mm perps modify`, and `--margin isolated|cross` as a filter on `mm perps markets`. On `modify` it needs `--leverage`, and it cannot change the mode of an open position.
+- `--isolated-margin` on `mm perps modify` to add or remove USDC from an isolated position. A refused adjustment returns a `rejected` row instead of failing the command.
+- `marginMode` on `mm perps positions`, and `onlyIsolated` and `venueMarginMode` on `mm perps markets`.
+- `INVALID_MARGIN_MODE`, `INVALID_DURATION`, `INVALID_TWAP_ID`, `TWAP_ORDER_FAILED`, `TWAP_CANCEL_FAILED`, and `DECODE_FAILED` in `references/errors.md`, with matching rows in `workflows/troubleshooting.md`.
+- SKILL.md routing rows for the TWAP commands, input validation rules for `--margin`, `--isolated-margin`, `--minutes`, and `--twap-id`, and confirmation rules for TWAP orders and isolated margin changes. The `description` now also triggers on TWAP orders and cross or isolated margin.
+- Margin mode and TWAP guidance in `workflows/perps-open-position.md`, and an isolated margin section in `workflows/perps-modify-position.md`.
+- The `hint` field on `mm auth status` output in `references/auth.md`, and the token refresh hint from `mm doctor` in `references/doctor.md`.
+
+### Changed
+
+- The SKILL.md perps trading confirmation rule now also covers `--margin`.
+- `ORDER_REJECTED` in `references/errors.md` also covers margin mode conflicts and refused isolated margin changes. `TOKEN_REFRESH_FAILED` notes the new re-login hint when the auth server returns a server error.
+- `references/auth.md` notes that browser login opens the Developer Dashboard at `https://developer.metamask.com`, and that `--timeout` only affects QR login.
+- `references/decode.md` documents `DECODE_FAILED` for malformed calldata.
+- Bumped `cliVersion` to `8.0.0`.
+
+### Removed
+
+- `mm login browser --otp-pair` from `references/auth.md`. The CLI removed the flag, so browser login always uses the paste-token flow or `--no-wait`.
+
 ## [7.10.0] — targets CLI v7.3.0
 
 ### Added
