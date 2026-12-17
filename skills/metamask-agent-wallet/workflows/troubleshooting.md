@@ -66,6 +66,12 @@ If `auth status` reports anything other than authenticated, fix authentication b
 | `INVALID_TIF` on `perps open` or `perps quote` | `--tif gtc` or `--tif alo` without a limit order | Add `--type limit --limit-px <price>`, or use `--tif ioc` |
 | `ORDER_REJECTED` mentioning isolated margin on `perps open` or `perps modify` | `--margin cross` on an isolated-only market, or a `--margin` that differs from the open position | Drop `--margin`, or match the `marginMode` shown by `mm perps positions` |
 | `rejected` row for `--isolated-margin` on `perps modify` | The position is cross margin, or the market is `strictIsolated` and the amount is negative | Check `marginMode` in `mm perps positions`. Isolated margin can only be adjusted on isolated positions |
+| `INVALID_INPUT` on `perps scale` | An order would be under $10 notional, the total size cannot give every order one size lot, or the price range is too narrow for the count | Lower `--count` to the value in the error, raise `--total-size`, or widen the price range |
+| `INVALID_COUNT` on `perps scale` | `--count` is below 2 or not a whole number | Pass `--count` from 2 to 50 |
+| `UNKNOWN_FLAG` for `--offset` on `predict history` | The flag was removed in CLI v9.0.0 | Page with `--cursor <nextCursor>` from the previous result, or run the next-page hint |
+| `INVALID_SORT_BY` on `predict history` | `title`, `tokens`, or `cash` was removed in CLI v9.0.0, or the key does not fit the mode | Closed: `realizedpnl`, `price`, `avgprice`, or `timestamp`. Trade/redeem: `timestamp` |
+| `PREDICT_POSITIONS_INVALID_MARKET` on `predict positions` | `--market` was a slug | Run `mm predict markets get --market <slug>` and pass the condition ID |
+| `INVALID_INPUT` on `wallet create --name` | The name has unsupported characters or is longer than 400 characters | Use letters, numbers, spaces, and `_ - . + / =` only, or omit `--name` |
 | `INVALID_DURATION` on `perps twap` | `--minutes` is outside 5 to 1440 or not a whole number | Pass a whole number of minutes from 5 to 1440 |
 | `TWAP_CANCEL_FAILED` on `perps twap cancel` | Wrong ID or symbol, or the TWAP already finished | Run `mm perps twap list` and use the `twapId` and `symbol` shown there |
 | `DECODE_FAILED` on `decode` | `--payload` is not valid calldata | Pass `0x`-prefixed hex calldata of at least 4 bytes |

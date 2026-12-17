@@ -17,7 +17,7 @@ mm wallet create [--chain-namespace <namespace>] [--name <name>] [--trading-mode
 | Name | Required | Description |
 | --- | --- | --- |
 | `--chain-namespace` | No | Wallet chain namespace: `evm`, EIP-155. Allowed: `evm` |
-| `--name` | No | Display name for the wallet |
+| `--name` | No | Display name for the wallet. Up to 400 characters of letters, numbers, spaces, and `_ - . + / =`. Anything else returns `INVALID_INPUT`. In TTY mode the prompt asks again until the name is valid |
 | `--trading-mode` | No | `guard` enforces outflow/whitelist policies and blocks malicious transactions. `beast` skips policy checks but still blocks malicious transactions. Allowed: `guard` or `beast` |
 | `--password` | No | Password to unlock the BYOK mnemonic. Only applies to BYOK mode. Set `MM_PASSWORD` env var instead of passing inline |
 
@@ -31,6 +31,7 @@ mm wallet create --chain-namespace evm --name "Fast Trading" --trading-mode beas
 
 ### Notes
 
+- Validate a user-supplied `--name` against the allowed characters before running the command. Commas, quotes, emoji, and other symbols are rejected.
 - A project can hold at most 100 wallets. Once that limit is reached, `mm wallet create` returns `WALLET_LIMIT_EXCEEDED`. Run `mm wallet list` and reuse an existing wallet with `mm wallet select` instead.
 
 ## `wallet list` Command

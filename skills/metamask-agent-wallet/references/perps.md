@@ -11,9 +11,9 @@ Most `perps` commands accept these flags (`list-venues` does not):
 | `--venue` | No | Perpetual venue. Defaults to `hyperliquid` |
 | `--network` | No | Target network: `mainnet` or `testnet`. Defaults to `mainnet` |
 
-The `--yes` flag skips interactive confirmation on `open`, `close`, `modify`, `cancel`, `twap`, and `twap cancel` only. On `deposit`, `transfer`, and `withdraw`, `--yes` is accepted but has no effect because those commands do not prompt. Perps commands do not use `--wait`.
+The `--yes` flag skips interactive confirmation on `open`, `close`, `modify`, `cancel`, `scale`, `twap`, and `twap cancel` only. On `deposit`, `transfer`, and `withdraw`, `--yes` is accepted but has no effect because those commands do not prompt. Perps commands do not use `--wait`.
 
-`open`, `close`, `modify`, `cancel`, `twap`, `twap cancel`, `twap list`, `positions`, `orders`, and `balance` accept `--vault <address>` to trade or read on behalf of a Hyperliquid vault instead of the connected wallet. `deposit`, `withdraw`, `transfer`, and vault deposits or withdrawals are not available on behalf of a vault and return `UNSUPPORTED_ROUTE`. In BYOK mode with an encrypted mnemonic, state-changing commands also accept `--password` to unlock the mnemonic. Set `MM_PASSWORD` env var instead of passing inline.
+`open`, `close`, `modify`, `cancel`, `scale`, `twap`, `twap cancel`, `twap list`, `positions`, `orders`, and `balance` accept `--vault <address>` to trade or read on behalf of a Hyperliquid vault instead of the connected wallet. `deposit`, `withdraw`, `transfer`, and vault deposits or withdrawals are not available on behalf of a vault and return `UNSUPPORTED_ROUTE`. In BYOK mode with an encrypted mnemonic, state-changing commands also accept `--password` to unlock the mnemonic. Set `MM_PASSWORD` env var instead of passing inline.
 
 ## `perps markets` Command
 
@@ -245,6 +245,58 @@ mm perps open --venue hyperliquid --symbol BTC --side long --size 0.01 --leverag
 ### Output
 
 The confirmation prompt shows `[cross]` or `[isolated]` when `--margin` is set. `--dry-run` output includes the effective `marginMode` when the venue resolves one.
+
+## `perps scale` Command
+
+Place a batch of evenly spaced limit orders across a price range. The total size is split across the orders in whole size lots, so the sum never exceeds `--total-size`.
+
+### Syntax
+
+```bash
+mm perps scale [--venue <venue>] --symbol <symbol> --side <side> --total-size <size> --start-price <price> --end-price <price> --count <n> --leverage <leverage> [--margin <mode>] [--tif <tif>] [--reduce-only] [--network <network>] [--vault <address>] [--dry-run] [--yes] [--password <password>] [--wallet-timeout <seconds>]
+```
+
+### Supported Flags
+
+| Name | Required | Description |
+| --- | --- | --- |
+| `--venue` | No | Perpetual venue. Defaults to `hyperliquid` |
+| `--symbol` | Yes | Market symbol such as BTC, ETH, or SOL |
+| `--side` | Yes | Position direction: `long` or `short` |
+| `--total-size` | Yes | Total size in base asset, split across all orders, such as 0.1 or 1 |
+| `--start-price` | Yes | First price of the range, inclusive. Must be positive, otherwise `INVALID_PRICE` |
+| `--end-price` | Yes | Last price of the range, inclusive. Must be positive and differ from `--start-price`, otherwise `INVALID_PRICE` |
+| `--count` | Yes | Number of orders, a whole number from 2 to 50. A non-integer or a value below 2 returns `INVALID_COUNT`, and above 50 returns `INVALID_INPUT` |
+| `--leverage` | Yes | Leverage multiplier as a positive integer such as 5 or 10. Above the market maximum returns `INVALID_LEVERAGE` |
+| `--margin` | No | Margin mode: `cross` or `isolated`. Same rules as on `mm perps open`. Any other value returns `INVALID_MARGIN_MODE` |
+| `--tif` | No | Time in force: `gtc` or `alo`. Defaults to `gtc`. `ioc` is not accepted and returns `INVALID_TIF` |
+| `--reduce-only` | No | Every order can only reduce or close the existing position |
+| `--network` | No | Target network: `mainnet` or `testnet`. Defaults to `mainnet` |
+| `--vault` | No | Hyperliquid vault address, 0x-prefixed hex, to trade on behalf of a vault you lead. Malformed values return `INVALID_ADDRESS` |
+| `--dry-run` | No | List each child order's price and size without signing |
+| `--yes` | No | Skip interactive confirmation |
+| `--password` | No | Password to unlock the BYOK mnemonic. Only applies to BYOK mode. Set `MM_PASSWORD` env var instead of passing inline |
+| `--wallet-timeout` | No | Seconds to wait per wallet job including MFA and signing, max 600. Overrides config `walletTimeoutSeconds` |
+
+### Validation Rules
+
+These return `INVALID_INPUT` before anything is signed, including on `--dry-run`:
+
+- `--total-size` must allow at least one size lot per order.
+- Every order must be at least $10 notional on Hyperliquid. The error says the largest `--count` that fits.
+- The price range must give each order a distinct venue price. If the range is too narrow, the error says the largest `--count` that fits, or widen the range.
+
+### Output
+
+`venue`, `symbol`, `marginMode` when known, and `children`: one row per order with `index`, `price`, `size`, `status`, and `orderId`, `averagePrice`, `filledSize`, or `error` where present. On `--dry-run` every child has `status: prepared`. Some children can be `rejected` while others rest or fill, so check every row. If every child is rejected, the command fails with `ORDER_REJECTED`.
+
+### Example
+
+```bash
+mm perps scale --venue hyperliquid --symbol BTC --side long --total-size 0.05 --start-price 60000 --end-price 58000 --count 5 --leverage 5 --dry-run
+mm perps scale --venue hyperliquid --symbol BTC --side long --total-size 0.05 --start-price 60000 --end-price 58000 --count 5 --leverage 5
+mm perps scale --venue hyperliquid --symbol ETH --side short --total-size 2 --start-price 3000 --end-price 3200 --count 4 --leverage 3 --tif alo --margin isolated
+```
 
 ## `perps orders` Command
 
@@ -797,6 +849,7 @@ mm perps account mode set --venue hyperliquid --mode unified
 
 ## Notes
 
+- After `open`, `close`, and `scale`, the CLI registers the executed orders with the MetaMask Perps API. This is best-effort and can add up to 5 seconds. If it fails, the trade still went through: do not retry the trade because of an `Order registration failed` log line. Accounts with no linked MetaMask profile skip registration.
 - To check whether a position is cross or isolated, read `marginMode` from `mm perps positions`. To find markets that only allow isolated margin, use `mm perps markets --margin isolated`.
 - If the user does not mention a token symbol, use `mm perps markets` to list available markets and confirm the symbol with the user before proceeding.
 - To answer "how much funding have I paid or earned", use `mm perps funding` for the payment ledger or the `funding` object from `mm perps positions` for running totals. To answer "what is the funding rate", use `mm perps funding-rates` for history or `mm perps positions --funding` and `mm perps markets` for the current rate.
